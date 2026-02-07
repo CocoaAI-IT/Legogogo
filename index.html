@@ -1,0 +1,2278 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>LEGO Studio 3D</title>
+  <style>
+    :root {
+      --bg: #0d141f;
+      --panel: rgba(19, 28, 42, 0.9);
+      --panel-2: rgba(15, 22, 34, 0.88);
+      --text: #e7edf7;
+      --muted: #a5b6cf;
+      --accent: #42d8bf;
+      --accent-2: #46a7ff;
+      --danger: #ff5e73;
+      --ok: #62f6a6;
+      --card: rgba(255, 255, 255, 0.06);
+      --border: rgba(255, 255, 255, 0.12);
+      --shadow: 0 10px 40px rgba(0, 0, 0, 0.35);
+      --radius: 14px;
+    }
+
+    * {
+      box-sizing: border-box;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      margin: 0;
+      overflow: hidden;
+      background:
+        radial-gradient(1400px 900px at 15% -10%, #20416f 0%, transparent 55%),
+        radial-gradient(1200px 900px at 85% 105%, #224a37 0%, transparent 50%),
+        linear-gradient(140deg, #0a1019, #111a27 55%, #0a121d);
+      color: var(--text);
+      font-family: "Segoe UI", "Avenir Next", "Trebuchet MS", sans-serif;
+      letter-spacing: 0.2px;
+    }
+
+    #app {
+      width: 100%;
+      height: 100%;
+      display: grid;
+      grid-template-columns: 360px 1fr;
+      transition: grid-template-columns 220ms ease;
+    }
+
+    #app.panel-collapsed {
+      grid-template-columns: 56px 1fr;
+    }
+
+    #sidePanel {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      padding: 14px;
+      background: linear-gradient(180deg, var(--panel), var(--panel-2));
+      border-right: 1px solid var(--border);
+      box-shadow: var(--shadow);
+      backdrop-filter: blur(10px);
+      z-index: 5;
+      overflow: hidden;
+    }
+
+    #sidePanel .content {
+      overflow-y: auto;
+      overflow-x: hidden;
+      padding-right: 6px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .hidden-on-collapse {
+      transition: opacity 170ms ease, transform 170ms ease;
+      transform-origin: left center;
+    }
+
+    #app.panel-collapsed .hidden-on-collapse {
+      opacity: 0;
+      pointer-events: none;
+      transform: scale(0.92);
+    }
+
+    .section {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 10px;
+    }
+
+    .section h3 {
+      margin: 0 0 8px;
+      font-size: 12px;
+      text-transform: uppercase;
+      letter-spacing: 1.2px;
+      color: #d7e4fa;
+    }
+
+    .row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .row.space {
+      justify-content: space-between;
+    }
+
+    button, select, input[type="text"] {
+      border: 1px solid var(--border);
+      background: rgba(255, 255, 255, 0.07);
+      color: var(--text);
+      border-radius: 10px;
+      padding: 8px 10px;
+      font-size: 12px;
+      line-height: 1;
+      outline: none;
+      transition: transform 120ms ease, background 120ms ease, border-color 120ms ease;
+    }
+
+    button:hover, select:hover, input[type="text"]:hover {
+      background: rgba(255, 255, 255, 0.14);
+      border-color: rgba(255, 255, 255, 0.24);
+    }
+
+    button:active {
+      transform: translateY(1px) scale(0.99);
+    }
+
+    button.primary {
+      background: linear-gradient(130deg, rgba(70, 167, 255, 0.9), rgba(66, 216, 191, 0.9));
+      border-color: rgba(255, 255, 255, 0.25);
+      color: #05131f;
+      font-weight: 700;
+    }
+
+    button.warn {
+      background: rgba(255, 84, 112, 0.2);
+      border-color: rgba(255, 84, 112, 0.45);
+    }
+
+    button.active {
+      border-color: rgba(90, 255, 201, 0.7);
+      box-shadow: 0 0 0 2px rgba(66, 216, 191, 0.24) inset;
+    }
+
+    .tiny {
+      font-size: 11px;
+      color: var(--muted);
+    }
+
+    #togglePanel {
+      position: absolute;
+      top: 10px;
+      right: 10px;
+      z-index: 6;
+      width: 34px;
+      height: 34px;
+      border-radius: 10px;
+      font-weight: 700;
+      padding: 0;
+    }
+
+    #app.panel-collapsed #togglePanel {
+      right: 11px;
+    }
+
+    #partGrid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 8px;
+      max-height: 245px;
+      overflow: auto;
+      padding-right: 3px;
+    }
+
+    .part-card {
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 7px;
+      background: rgba(255, 255, 255, 0.04);
+      cursor: pointer;
+      transition: border-color 120ms ease, background 120ms ease, transform 120ms ease;
+      min-height: 56px;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      gap: 4px;
+    }
+
+    .part-card:hover {
+      border-color: rgba(255, 255, 255, 0.3);
+      background: rgba(255, 255, 255, 0.09);
+    }
+
+    .part-card.active {
+      border-color: rgba(90, 255, 201, 0.8);
+      background: rgba(66, 216, 191, 0.15);
+      transform: translateY(-1px);
+    }
+
+    .part-title {
+      font-size: 12px;
+      font-weight: 700;
+      color: #f0f5ff;
+    }
+
+    .part-meta {
+      font-size: 10px;
+      color: #a5b6cf;
+    }
+
+    #colorGrid {
+      display: grid;
+      grid-template-columns: repeat(8, 1fr);
+      gap: 6px;
+    }
+
+    .color-dot {
+      width: 24px;
+      height: 24px;
+      border-radius: 50%;
+      border: 2px solid rgba(255, 255, 255, 0.24);
+      cursor: pointer;
+      transition: transform 100ms ease, border-color 120ms ease;
+    }
+
+    .color-dot:hover {
+      transform: scale(1.1);
+      border-color: rgba(255, 255, 255, 0.5);
+    }
+
+    .color-dot.active {
+      border-color: #ffffff;
+      box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.35);
+      transform: scale(1.12);
+    }
+
+    #viewport {
+      position: relative;
+      overflow: hidden;
+    }
+
+    #sceneCanvas {
+      position: absolute;
+      inset: 0;
+      touch-action: none;
+      cursor: crosshair;
+    }
+
+    #hud {
+      position: absolute;
+      top: 10px;
+      left: 10px;
+      right: 10px;
+      pointer-events: none;
+      z-index: 3;
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 10px;
+    }
+
+    .hud-card {
+      pointer-events: auto;
+      padding: 8px 10px;
+      border-radius: 12px;
+      background: rgba(11, 18, 28, 0.68);
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      backdrop-filter: blur(6px);
+      box-shadow: 0 6px 20px rgba(0, 0, 0, 0.3);
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+      max-width: calc(100% - 260px);
+    }
+
+    #statusText {
+      position: absolute;
+      left: 12px;
+      bottom: 12px;
+      padding: 8px 10px;
+      border-radius: 12px;
+      background: rgba(11, 18, 28, 0.75);
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      color: #d8e4f8;
+      font-size: 12px;
+      z-index: 3;
+      pointer-events: none;
+      min-width: 240px;
+      backdrop-filter: blur(6px);
+      box-shadow: 0 6px 20px rgba(0, 0, 0, 0.3);
+    }
+
+    #selectionBox {
+      position: absolute;
+      border: 1px solid rgba(110, 213, 255, 0.95);
+      background: rgba(68, 185, 255, 0.14);
+      pointer-events: none;
+      display: none;
+      z-index: 4;
+    }
+
+    #savesList {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 7px;
+      max-height: 160px;
+      overflow-y: auto;
+      padding-right: 2px;
+    }
+
+    .save-card {
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      overflow: hidden;
+      cursor: pointer;
+      background: rgba(255, 255, 255, 0.04);
+    }
+
+    .save-thumb {
+      width: 100%;
+      height: 62px;
+      object-fit: cover;
+      display: block;
+      background: #101722;
+    }
+
+    .save-meta {
+      padding: 6px;
+      font-size: 10px;
+      color: #dce6f8;
+    }
+
+    #toast {
+      position: absolute;
+      right: 12px;
+      bottom: 12px;
+      z-index: 5;
+      background: rgba(9, 14, 22, 0.85);
+      border: 1px solid rgba(255, 255, 255, 0.2);
+      border-radius: 12px;
+      color: #ecf3ff;
+      padding: 10px 12px;
+      font-size: 12px;
+      opacity: 0;
+      transform: translateY(12px);
+      transition: opacity 180ms ease, transform 180ms ease;
+      pointer-events: none;
+      min-width: 120px;
+      text-align: center;
+      backdrop-filter: blur(6px);
+    }
+
+    #toast.show {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    .template-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 6px;
+    }
+
+    .template-grid button {
+      padding: 7px;
+      font-size: 11px;
+    }
+
+    label.toggle {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 11px;
+      color: #dbe8ff;
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      padding: 5px 8px;
+      background: rgba(255, 255, 255, 0.05);
+    }
+
+    @media (max-width: 980px) {
+      #app {
+        grid-template-columns: 1fr;
+      }
+
+      #sidePanel {
+        position: absolute;
+        width: min(88vw, 360px);
+        height: 100%;
+        top: 0;
+        left: 0;
+      }
+
+      #app.panel-collapsed #sidePanel {
+        width: 56px;
+      }
+
+      #viewport {
+        grid-column: 1;
+      }
+
+      .hud-card {
+        max-width: 100%;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div id="app">
+    <aside id="sidePanel">
+      <button id="togglePanel" title="Collapse panel">❮</button>
+      <div class="content hidden-on-collapse">
+        <div class="section">
+          <h3>Build Mode</h3>
+          <div class="row">
+            <button id="placeModeBtn" class="active">Place</button>
+            <button id="selectModeBtn">Select</button>
+            <button id="clearBtn" class="warn">Clear Scene</button>
+          </div>
+          <div class="row" style="margin-top: 8px;">
+            <label class="toggle"><input id="gridSnapToggle" type="checkbox" checked /> Grid Snap</label>
+            <label class="toggle"><input id="angleSnapToggle" type="checkbox" checked /> Angle Snap</label>
+          </div>
+          <div class="tiny" style="margin-top: 8px;">
+            Q/E rotate, Shift+drag box select, Ctrl/Cmd+C/V, Delete, Ctrl/Cmd+Z/Y
+          </div>
+        </div>
+
+        <div class="section">
+          <h3>Part Library</h3>
+          <div class="row">
+            <select id="categorySelect"></select>
+            <input id="searchInput" type="text" placeholder="Search part" style="flex:1; min-width: 100px;" />
+          </div>
+          <div id="partGrid"></div>
+        </div>
+
+        <div class="section">
+          <h3>Color Lab</h3>
+          <div id="colorGrid"></div>
+          <div class="tiny" id="activeColorName" style="margin-top: 8px;">Active: --</div>
+        </div>
+
+        <div class="section">
+          <h3>Scene</h3>
+          <div class="row">
+            <label class="tiny">Baseplate</label>
+            <select id="baseplateSelect">
+              <option value="16">16 x 16</option>
+              <option value="24">24 x 24</option>
+              <option value="32" selected>32 x 32</option>
+              <option value="48">48 x 48</option>
+            </select>
+          </div>
+          <div class="row" style="margin-top: 8px;">
+            <button id="undoBtn">Undo</button>
+            <button id="redoBtn">Redo</button>
+            <button id="deleteBtn" class="warn">Delete</button>
+          </div>
+          <div class="row" style="margin-top: 8px;">
+            <button id="copyBtn">Copy</button>
+            <button id="pasteBtn">Paste</button>
+            <button id="recolorBtn">Recolor Sel</button>
+          </div>
+        </div>
+
+        <div class="section">
+          <h3>Templates</h3>
+          <div class="template-grid">
+            <button data-template="car">Car</button>
+            <button data-template="castle">Castle</button>
+            <button data-template="spaceship">Spaceship</button>
+            <button data-template="robot">Robot</button>
+            <button data-template="bridge">Bridge</button>
+            <button data-template="treehouse">Treehouse</button>
+          </div>
+        </div>
+
+        <div class="section">
+          <h3>Save / Load</h3>
+          <div class="row">
+            <input id="saveName" type="text" placeholder="Project name" style="flex:1;" />
+            <button id="saveBtn" class="primary">Save</button>
+          </div>
+          <div class="row" style="margin-top: 8px;">
+            <button id="exportBtn">Export JSON</button>
+            <button id="importBtn">Import JSON</button>
+            <input id="importFile" type="file" accept="application/json" style="display:none;" />
+          </div>
+          <div id="savesList" style="margin-top: 8px;"></div>
+        </div>
+      </div>
+    </aside>
+
+    <main id="viewport">
+      <canvas id="sceneCanvas"></canvas>
+      <div id="hud">
+        <div class="hud-card" id="hudLeft"></div>
+        <div class="hud-card" id="hudRight"></div>
+      </div>
+      <div id="selectionBox"></div>
+      <div id="statusText"></div>
+      <div id="toast"></div>
+    </main>
+  </div>
+
+  <script type="module">
+    import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.161.0/build/three.module.js';
+    import { OrbitControls } from 'https://cdn.jsdelivr.net/npm/three@0.161.0/examples/jsm/controls/OrbitControls.js';
+    import { RoomEnvironment } from 'https://cdn.jsdelivr.net/npm/three@0.161.0/examples/jsm/environments/RoomEnvironment.js';
+    import { RoundedBoxGeometry } from 'https://cdn.jsdelivr.net/npm/three@0.161.0/examples/jsm/geometries/RoundedBoxGeometry.js';
+
+    const STUD = 1;
+    const PLATE_HEIGHT = 0.4;
+    const STUD_DIAMETER = 0.56;
+    const STUD_HEIGHT = 0.16;
+    const BASEPLATE_THICKNESS = 0.22;
+    const PROJECT_STORAGE_KEY = 'legoStudio3DProjects_v1';
+
+    const appEl = document.getElementById('app');
+    const panelEl = document.getElementById('sidePanel');
+    const togglePanelBtn = document.getElementById('togglePanel');
+    const viewportEl = document.getElementById('viewport');
+    const canvas = document.getElementById('sceneCanvas');
+    const statusTextEl = document.getElementById('statusText');
+    const toastEl = document.getElementById('toast');
+    const selectionBoxEl = document.getElementById('selectionBox');
+
+    const partGridEl = document.getElementById('partGrid');
+    const categorySelectEl = document.getElementById('categorySelect');
+    const searchInputEl = document.getElementById('searchInput');
+    const colorGridEl = document.getElementById('colorGrid');
+    const activeColorNameEl = document.getElementById('activeColorName');
+    const baseplateSelectEl = document.getElementById('baseplateSelect');
+
+    const placeModeBtn = document.getElementById('placeModeBtn');
+    const selectModeBtn = document.getElementById('selectModeBtn');
+    const clearBtn = document.getElementById('clearBtn');
+
+    const gridSnapToggleEl = document.getElementById('gridSnapToggle');
+    const angleSnapToggleEl = document.getElementById('angleSnapToggle');
+
+    const undoBtn = document.getElementById('undoBtn');
+    const redoBtn = document.getElementById('redoBtn');
+    const copyBtn = document.getElementById('copyBtn');
+    const pasteBtn = document.getElementById('pasteBtn');
+    const deleteBtn = document.getElementById('deleteBtn');
+    const recolorBtn = document.getElementById('recolorBtn');
+
+    const saveNameEl = document.getElementById('saveName');
+    const saveBtn = document.getElementById('saveBtn');
+    const savesListEl = document.getElementById('savesList');
+    const exportBtn = document.getElementById('exportBtn');
+    const importBtn = document.getElementById('importBtn');
+    const importFileEl = document.getElementById('importFile');
+
+    const hudLeftEl = document.getElementById('hudLeft');
+    const hudRightEl = document.getElementById('hudRight');
+
+    const templatesButtons = [...document.querySelectorAll('[data-template]')];
+
+    const colors = [
+      { name: 'White', hex: 0xf4f4f4 },
+      { name: 'Light Bluish Gray', hex: 0x9ca3a8 },
+      { name: 'Dark Bluish Gray', hex: 0x5d646d },
+      { name: 'Black', hex: 0x1b1d1f },
+      { name: 'Red', hex: 0xc91a09 },
+      { name: 'Dark Red', hex: 0x720e0f },
+      { name: 'Blue', hex: 0x0055bf },
+      { name: 'Dark Blue', hex: 0x143044 },
+      { name: 'Bright Green', hex: 0x4b9f4a },
+      { name: 'Dark Green', hex: 0x184632 },
+      { name: 'Lime', hex: 0xa8ca1c },
+      { name: 'Yellow', hex: 0xf2cd37 },
+      { name: 'Bright Orange', hex: 0xfe8a18 },
+      { name: 'Reddish Brown', hex: 0x5f3109 },
+      { name: 'Tan', hex: 0xe4cd9e },
+      { name: 'Dark Tan', hex: 0x9f825f },
+      { name: 'Sand Green', hex: 0x84b68d },
+      { name: 'Sand Blue', hex: 0x6074a1 },
+      { name: 'Medium Azure', hex: 0x42c0fb },
+      { name: 'Lavender', hex: 0xcaa4dc },
+      { name: 'Magenta', hex: 0x923978 },
+      { name: 'Pearl Gold', hex: 0xaa7f2e },
+      { name: 'Nougat', hex: 0xd09168 },
+      { name: 'Coral', hex: 0xff698f },
+      { name: 'Olive Green', hex: 0x677b36 },
+      { name: 'Trans Light Blue', hex: 0x99d9ea }
+    ];
+
+    const createPartLibrary = () => {
+      const list = [];
+      const add = (part) => list.push(part);
+
+      const brickLengths = [1,2,3,4,5,6,8,10,12,16];
+      for (const w of [1,2,3,4]) {
+        for (const d of brickLengths) {
+          add({ id: `brick_${w}x${d}`, name: `Brick ${w}x${d}`, category: 'Bricks', kind: 'brick', w, d, h: 3, topStuds: true, connectable: true });
+        }
+      }
+
+      const plateLengths = [1,2,3,4,6,8,10,12,16];
+      for (const w of [1,2,3,4,6,8,12,16]) {
+        for (const d of plateLengths) {
+          add({ id: `plate_${w}x${d}`, name: `Plate ${w}x${d}`, category: 'Plates', kind: 'plate', w, d, h: 1, topStuds: true, connectable: true });
+        }
+      }
+      add({ id: 'plate_16x16', name: 'Plate 16x16', category: 'Plates', kind: 'plate', w: 16, d: 16, h: 1, topStuds: true, connectable: true });
+
+      const tileLengths = [1,2,3,4,6,8,10,12,16];
+      for (const w of [1,2,3,4,6,8,12,16]) {
+        for (const d of tileLengths) {
+          add({ id: `tile_${w}x${d}`, name: `Tile ${w}x${d}`, category: 'Tiles', kind: 'tile', w, d, h: 1, topStuds: false, connectable: true });
+        }
+      }
+      add({ id: 'tile_16x16', name: 'Tile 16x16', category: 'Tiles', kind: 'tile', w: 16, d: 16, h: 1, topStuds: false, connectable: true });
+
+      [
+        [1,2], [2,2], [2,3], [2,4], [3,2], [3,3], [4,2], [4,3]
+      ].forEach(([w,d]) => {
+        add({ id: `slope_${w}x${d}`, name: `Slope ${w}x${d}`, category: 'Slopes', kind: 'slope', w, d, h: 3, topStuds: true, connectable: true });
+      });
+
+      [2,4,6,8,10,12,16].forEach((d) => {
+        add({ id: `technic_1x${d}`, name: `Technic Brick 1x${d}`, category: 'Technic', kind: 'technic', w: 1, d, h: 3, topStuds: true, connectable: true });
+      });
+      [2,4,6,8].forEach((d) => {
+        add({ id: `technic_2x${d}`, name: `Technic Brick 2x${d}`, category: 'Technic', kind: 'technic', w: 2, d, h: 3, topStuds: true, connectable: true });
+      });
+
+      add({ id: 'minifig_legs', name: 'Minifig Legs', category: 'Minifig', kind: 'minifig_legs', w: 1, d: 1, h: 4, topStuds: true, connectable: true });
+      add({ id: 'minifig_torso', name: 'Minifig Torso', category: 'Minifig', kind: 'minifig_torso', w: 1, d: 1, h: 4, topStuds: true, connectable: true });
+      add({ id: 'minifig_head', name: 'Minifig Head', category: 'Minifig', kind: 'minifig_head', w: 1, d: 1, h: 2, topStuds: true, connectable: true });
+      add({ id: 'minifig_helmet', name: 'Minifig Helmet', category: 'Minifig', kind: 'minifig_helmet', w: 1, d: 1, h: 2, topStuds: false, connectable: true });
+      add({ id: 'minifig_cap', name: 'Minifig Cap', category: 'Minifig', kind: 'minifig_cap', w: 1, d: 1, h: 1, topStuds: false, connectable: true });
+
+      return list;
+    };
+
+    const partLibrary = createPartLibrary();
+    const partById = new Map(partLibrary.map((p) => [p.id, p]));
+
+    const state = {
+      mode: 'place',
+      activePartId: 'brick_2x4',
+      activeColor: colors[4].hex,
+      activeRotDeg: 0,
+      baseplateSize: Number(baseplateSelectEl.value),
+      gridSnap: true,
+      angleSnap: true,
+      ghostLiftLayers: 0,
+      pointer: new THREE.Vector2(),
+      pointerNdc: new THREE.Vector2(),
+      scenePieces: [],
+      selectedIds: new Set(),
+      clipboard: [],
+      dragPartId: null,
+      lastPlacement: null,
+      history: [],
+      historyIndex: -1,
+      suppressHistory: false,
+      isPointerDown: false,
+      pointerDownAt: { x: 0, y: 0 },
+      pointerMoved: false,
+      selectionBox: null,
+      placementCandidate: null,
+      animations: [],
+      particles: [],
+      toastTimer: null,
+      audioCtx: null
+    };
+
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x0d1522);
+
+    const camera = new THREE.PerspectiveCamera(52, 1, 0.1, 500);
+    camera.position.set(28, 28, 28);
+
+    const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, preserveDrawingBuffer: true });
+    renderer.setPixelRatio(Math.min(2, window.devicePixelRatio));
+    renderer.setSize(viewportEl.clientWidth, viewportEl.clientHeight, false);
+    renderer.outputColorSpace = THREE.SRGBColorSpace;
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.05;
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+
+    const pmrem = new THREE.PMREMGenerator(renderer);
+    scene.environment = pmrem.fromScene(new RoomEnvironment(renderer), 0.04).texture;
+
+    const controls = new OrbitControls(camera, canvas);
+    controls.enableDamping = true;
+    controls.dampingFactor = 0.07;
+    controls.minDistance = 8;
+    controls.maxDistance = 150;
+    controls.target.set(0, 0, 0);
+    controls.mouseButtons = {
+      LEFT: THREE.MOUSE.NONE,
+      MIDDLE: THREE.MOUSE.DOLLY,
+      RIGHT: THREE.MOUSE.ROTATE
+    };
+    controls.touches.ONE = THREE.TOUCH.ROTATE;
+    controls.touches.TWO = THREE.TOUCH.DOLLY_PAN;
+
+    const hemi = new THREE.HemisphereLight(0xe7f3ff, 0x1b2330, 0.35);
+    scene.add(hemi);
+
+    const dir = new THREE.DirectionalLight(0xffffff, 0.95);
+    dir.position.set(30, 46, 20);
+    dir.castShadow = true;
+    dir.shadow.mapSize.set(2048, 2048);
+    dir.shadow.camera.left = -60;
+    dir.shadow.camera.right = 60;
+    dir.shadow.camera.top = 60;
+    dir.shadow.camera.bottom = -60;
+    dir.shadow.bias = -0.00025;
+    scene.add(dir);
+
+    const dir2 = new THREE.DirectionalLight(0x8bc9ff, 0.35);
+    dir2.position.set(-25, 22, -30);
+    scene.add(dir2);
+
+    const groundGlow = new THREE.Mesh(
+      new THREE.CircleGeometry(180, 64),
+      new THREE.MeshBasicMaterial({ color: 0x1b3144, transparent: true, opacity: 0.18 })
+    );
+    groundGlow.rotation.x = -Math.PI / 2;
+    groundGlow.position.y = -0.28;
+    scene.add(groundGlow);
+
+    const worldGroup = new THREE.Group();
+    scene.add(worldGroup);
+
+    const piecesGroup = new THREE.Group();
+    piecesGroup.name = 'PiecesGroup';
+    worldGroup.add(piecesGroup);
+
+    const gizmoGroup = new THREE.Group();
+    worldGroup.add(gizmoGroup);
+
+    let baseplateGroup = null;
+    let gridHelper = null;
+    let placementPlane = null;
+    let ghostGroup = null;
+
+    const raycaster = new THREE.Raycaster();
+
+    const tmpVec3 = new THREE.Vector3();
+    const tmpVec2 = new THREE.Vector2();
+
+    function clamp(v, min, max) {
+      return Math.min(max, Math.max(min, v));
+    }
+
+    function showToast(text) {
+      toastEl.textContent = text;
+      toastEl.classList.add('show');
+      clearTimeout(state.toastTimer);
+      state.toastTimer = setTimeout(() => toastEl.classList.remove('show'), 1100);
+    }
+
+    function setStatus(text) {
+      statusTextEl.textContent = text;
+    }
+
+    function nowStamp() {
+      const d = new Date();
+      return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+    }
+
+    function makePlasticMaterial(color, opacity = 1) {
+      const isTransparent = opacity < 1;
+      return new THREE.MeshPhysicalMaterial({
+        color,
+        roughness: 0.3,
+        metalness: 0.03,
+        clearcoat: 1,
+        clearcoatRoughness: 0.16,
+        sheen: 0.1,
+        sheenRoughness: 0.45,
+        transparent: isTransparent,
+        opacity,
+        envMapIntensity: 1.35
+      });
+    }
+
+    function createSlopeGeometry(w, h, d) {
+      const hw = w / 2;
+      const hh = h / 2;
+      const hd = d / 2;
+      const vertices = new Float32Array([
+        -hw, -hh, -hd,
+         hw, -hh, -hd,
+         hw, -hh,  hd,
+        -hw, -hh,  hd,
+        -hw,  hh,  hd,
+         hw,  hh,  hd
+      ]);
+
+      const indices = [
+        0, 1, 2, 0, 2, 3,
+        3, 2, 5, 3, 5, 4,
+        0, 3, 4, 0, 4, 5,
+        0, 5, 1,
+        1, 5, 2
+      ];
+
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute('position', new THREE.BufferAttribute(vertices, 3));
+      geo.setIndex(indices);
+      geo.computeVertexNormals();
+      return geo;
+    }
+
+    function addStuds(group, part, ow, od, hWorld, material, smooth = true) {
+      if (!part.topStuds) return;
+      const studGeo = new THREE.CylinderGeometry(STUD_DIAMETER / 2, STUD_DIAMETER / 2, STUD_HEIGHT, 24);
+      studGeo.translate(0, hWorld / 2 + STUD_HEIGHT / 2 - 0.002, 0);
+      const studMat = material.clone();
+      studMat.clearcoatRoughness = 0.05;
+      studMat.roughness = smooth ? 0.22 : 0.3;
+      for (let ix = 0; ix < ow; ix += 1) {
+        for (let iz = 0; iz < od; iz += 1) {
+          const stud = new THREE.Mesh(studGeo, studMat);
+          stud.position.set(ix - ow / 2 + 0.5, 0, iz - od / 2 + 0.5);
+          stud.castShadow = true;
+          stud.receiveShadow = true;
+          group.add(stud);
+        }
+      }
+    }
+
+    function createMinifigMesh(part, color) {
+      const group = new THREE.Group();
+      const mat = makePlasticMaterial(color);
+      const dark = makePlasticMaterial(0x222222);
+      const hWorld = part.h * PLATE_HEIGHT;
+
+      if (part.kind === 'minifig_legs') {
+        const hip = new THREE.Mesh(new RoundedBoxGeometry(0.95, hWorld * 0.32, 0.88, 3, 0.06), mat);
+        hip.position.y = -hWorld * 0.18;
+        const legGeo = new RoundedBoxGeometry(0.42, hWorld * 0.58, 0.4, 3, 0.04);
+        const legL = new THREE.Mesh(legGeo, mat);
+        const legR = new THREE.Mesh(legGeo, mat);
+        legL.position.set(-0.23, -hWorld * 0.03, 0);
+        legR.position.set(0.23, -hWorld * 0.03, 0);
+        group.add(hip, legL, legR);
+      } else if (part.kind === 'minifig_torso') {
+        const torso = new THREE.Mesh(new RoundedBoxGeometry(1.05, hWorld * 0.64, 0.66, 4, 0.08), mat);
+        torso.position.y = -hWorld * 0.07;
+        const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.2, 0.16, 20), mat);
+        neck.position.y = hWorld * 0.3;
+        const armGeo = new THREE.CylinderGeometry(0.13, 0.13, hWorld * 0.52, 16);
+        const armL = new THREE.Mesh(armGeo, mat);
+        const armR = new THREE.Mesh(armGeo, mat);
+        armL.position.set(-0.68, -hWorld * 0.06, 0);
+        armR.position.set(0.68, -hWorld * 0.06, 0);
+        armL.rotation.z = 0.2;
+        armR.rotation.z = -0.2;
+        group.add(torso, neck, armL, armR);
+      } else if (part.kind === 'minifig_head') {
+        const head = new THREE.Mesh(new THREE.CylinderGeometry(0.36, 0.36, hWorld * 0.85, 28), mat);
+        const stud = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.15, 0.11, 20), mat);
+        stud.position.y = hWorld * 0.48;
+        group.add(head, stud);
+      } else if (part.kind === 'minifig_helmet') {
+        const shell = new THREE.Mesh(new THREE.SphereGeometry(0.46, 24, 16, 0, Math.PI * 2, 0, Math.PI * 0.75), mat);
+        shell.scale.y = 0.95;
+        shell.position.y = -0.02;
+        const brim = new THREE.Mesh(new THREE.TorusGeometry(0.29, 0.05, 10, 22), dark);
+        brim.rotation.x = Math.PI / 2;
+        brim.position.y = -0.12;
+        group.add(shell, brim);
+      } else if (part.kind === 'minifig_cap') {
+        const capTop = new THREE.Mesh(new THREE.SphereGeometry(0.44, 24, 16, 0, Math.PI * 2, 0, Math.PI * 0.55), mat);
+        capTop.position.y = 0.02;
+        const visor = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.28, 0.12, 20, 1, false, Math.PI * 0.04, Math.PI * 0.42), mat);
+        visor.rotation.x = Math.PI / 2;
+        visor.rotation.z = Math.PI;
+        visor.position.set(0, -0.12, 0.33);
+        group.add(capTop, visor);
+      }
+
+      return group;
+    }
+
+    function createPartMesh(part, color, ghost = false) {
+      const group = new THREE.Group();
+      const ow = part.w;
+      const od = part.d;
+      const hWorld = part.h * PLATE_HEIGHT;
+
+      if (part.kind.startsWith('minifig_')) {
+        const mini = createMinifigMesh(part, color);
+        group.add(mini);
+      } else {
+        const opacity = ghost ? 0.42 : 1;
+        const material = makePlasticMaterial(color, opacity);
+        let body;
+
+        if (part.kind === 'slope') {
+          body = new THREE.Mesh(createSlopeGeometry(ow - 0.04, hWorld - 0.02, od - 0.04), material);
+          body.position.y = 0;
+        } else {
+          const corner = clamp(Math.min(ow, od, hWorld) * 0.08, 0.04, 0.14);
+          body = new THREE.Mesh(new RoundedBoxGeometry(ow - 0.04, hWorld - 0.02, od - 0.04, 4, corner), material);
+          body.position.y = 0;
+        }
+
+        body.castShadow = !ghost;
+        body.receiveShadow = true;
+        group.add(body);
+
+        if (part.kind === 'technic') {
+          const holeMat = makePlasticMaterial(0x222831, ghost ? 0.5 : 1);
+          const holeGeo = new THREE.CylinderGeometry(0.17, 0.17, ow + 0.02, 16);
+          holeGeo.rotateZ(Math.PI / 2);
+          for (let iz = 0; iz < od; iz += 1) {
+            const hole = new THREE.Mesh(holeGeo, holeMat);
+            hole.position.set(0, 0, iz - od / 2 + 0.5);
+            group.add(hole);
+          }
+        }
+
+        if (part.kind !== 'tile') {
+          addStuds(group, part, ow, od, hWorld, material, true);
+        }
+      }
+
+      group.position.y = hWorld / 2;
+      group.userData = { partId: part.id, color };
+      return group;
+    }
+
+    function getOrientedSize(part, rotDeg) {
+      const rot = (((Math.round(rotDeg / 90) % 4) + 4) % 4);
+      if (rot % 2 === 0) return { w: part.w, d: part.d };
+      return { w: part.d, d: part.w };
+    }
+
+    function isAxisAlignedPlacement(rotDeg) {
+      const m = ((rotDeg % 90) + 90) % 90;
+      return m < 1e-4 || Math.abs(m - 90) < 1e-4;
+    }
+
+    function partCenterFromMin(x, y, z, w, d, h) {
+      return new THREE.Vector3(x + w / 2 - 0.5, y * PLATE_HEIGHT + (h * PLATE_HEIGHT) / 2, z + d / 2 - 0.5);
+    }
+
+    function rectangle2DFromPiece(pieceLike) {
+      const part = partById.get(pieceLike.partId) || pieceLike.part;
+      const w = pieceLike.w ?? getOrientedSize(part, pieceLike.rotDeg).w;
+      const d = pieceLike.d ?? getOrientedSize(part, pieceLike.rotDeg).d;
+      const cx = pieceLike.x + w / 2 - 0.5;
+      const cz = pieceLike.z + d / 2 - 0.5;
+      const theta = THREE.MathUtils.degToRad(pieceLike.rotDeg || 0);
+      return { cx, cz, hw: w / 2, hd: d / 2, theta };
+    }
+
+    function cornersOfRect(rect) {
+      const c = Math.cos(rect.theta);
+      const s = Math.sin(rect.theta);
+      const pts = [];
+      const local = [
+        [-rect.hw, -rect.hd],
+        [ rect.hw, -rect.hd],
+        [ rect.hw,  rect.hd],
+        [-rect.hw,  rect.hd]
+      ];
+      for (const [x, z] of local) {
+        pts.push({ x: rect.cx + x * c - z * s, z: rect.cz + x * s + z * c });
+      }
+      return pts;
+    }
+
+    function dot2(a, b) {
+      return a.x * b.x + a.z * b.z;
+    }
+
+    function project(points, axis) {
+      let min = Infinity;
+      let max = -Infinity;
+      for (const p of points) {
+        const v = dot2(p, axis);
+        if (v < min) min = v;
+        if (v > max) max = v;
+      }
+      return { min, max };
+    }
+
+    function rectOverlap2D(rectA, rectB) {
+      const cornersA = cornersOfRect(rectA);
+      const cornersB = cornersOfRect(rectB);
+
+      const axes = [];
+      const axesFrom = (rect) => {
+        const c = Math.cos(rect.theta);
+        const s = Math.sin(rect.theta);
+        axes.push({ x: c, z: s });
+        axes.push({ x: -s, z: c });
+      };
+      axesFrom(rectA);
+      axesFrom(rectB);
+
+      for (const axis of axes) {
+        const p1 = project(cornersA, axis);
+        const p2 = project(cornersB, axis);
+        if (p1.max <= p2.min + 1e-6 || p2.max <= p1.min + 1e-6) return false;
+      }
+      return true;
+    }
+
+    function aabbOverlapY(a1, a2, b1, b2) {
+      return !(a2 <= b1 + 1e-6 || b2 <= a1 + 1e-6);
+    }
+
+    function pointInsideRect(point, rect) {
+      const c = Math.cos(-rect.theta);
+      const s = Math.sin(-rect.theta);
+      const dx = point.x - rect.cx;
+      const dz = point.z - rect.cz;
+      const lx = dx * c - dz * s;
+      const lz = dx * s + dz * c;
+      return Math.abs(lx) <= rect.hw + 1e-6 && Math.abs(lz) <= rect.hd + 1e-6;
+    }
+
+    function eachTopStud(piece, cb) {
+      const part = partById.get(piece.partId);
+      if (!part || !part.topStuds) return;
+      const oriented = getOrientedSize(part, piece.rotDeg);
+      const rect = rectangle2DFromPiece({ ...piece, ...oriented });
+      const c = Math.cos(rect.theta);
+      const s = Math.sin(rect.theta);
+      for (let ix = 0; ix < oriented.w; ix += 1) {
+        for (let iz = 0; iz < oriented.d; iz += 1) {
+          const lx = ix - oriented.w / 2 + 0.5;
+          const lz = iz - oriented.d / 2 + 0.5;
+          const wx = rect.cx + lx * c - lz * s;
+          const wz = rect.cz + lx * s + lz * c;
+          cb(wx, wz, Math.round(wx), Math.round(wz));
+        }
+      }
+    }
+
+    function buildStudSetAtLayer(layerY) {
+      const set = new Set();
+      for (const p of state.scenePieces) {
+        const part = partById.get(p.partId);
+        if (!part || !part.topStuds) continue;
+        if (p.y + part.h !== layerY) continue;
+        if (!isAxisAlignedPlacement(p.rotDeg)) continue;
+        eachTopStud(p, (_wx, _wz, sx, sz) => {
+          set.add(`${sx},${sz}`);
+        });
+      }
+      return set;
+    }
+
+    function validatePlacement(candidate, ignoreSelected = false) {
+      const part = partById.get(candidate.partId);
+      if (!part) return { ok: false, reason: 'Unknown part' };
+      const oriented = getOrientedSize(part, candidate.rotDeg);
+      candidate.w = oriented.w;
+      candidate.d = oriented.d;
+
+      if (candidate.x < -0.0001 || candidate.z < -0.0001 || candidate.x + oriented.w > state.baseplateSize + 0.0001 || candidate.z + oriented.d > state.baseplateSize + 0.0001) {
+        return { ok: false, reason: 'Out of baseplate bounds' };
+      }
+      if (candidate.y < 0) return { ok: false, reason: 'Negative layer not allowed' };
+
+      const rectA = rectangle2DFromPiece(candidate);
+      const y1 = candidate.y;
+      const y2 = candidate.y + part.h;
+
+      for (const p of state.scenePieces) {
+        if (ignoreSelected && state.selectedIds.has(p.id)) continue;
+        const existingPart = partById.get(p.partId);
+        if (!existingPart) continue;
+        const py1 = p.y;
+        const py2 = p.y + existingPart.h;
+        if (!aabbOverlapY(y1, y2, py1, py2)) continue;
+        const rectB = rectangle2DFromPiece(p);
+        if (rectOverlap2D(rectA, rectB)) {
+          return { ok: false, reason: 'Collision detected' };
+        }
+      }
+
+      if (candidate.y === 0) return { ok: true, reason: 'Grounded on baseplate' };
+      if (!part.connectable) return { ok: false, reason: 'Part underside cannot connect' };
+
+      const strict = state.gridSnap && state.angleSnap && isAxisAlignedPlacement(candidate.rotDeg) && Number.isInteger(candidate.x) && Number.isInteger(candidate.z);
+
+      if (strict) {
+        const studs = buildStudSetAtLayer(candidate.y);
+        for (let ix = 0; ix < oriented.w; ix += 1) {
+          for (let iz = 0; iz < oriented.d; iz += 1) {
+            const key = `${Math.round(candidate.x + ix)},${Math.round(candidate.z + iz)}`;
+            if (!studs.has(key)) {
+              return { ok: false, reason: 'Stud-to-tube support missing' };
+            }
+          }
+        }
+        return { ok: true, reason: 'Valid stud-to-tube connection' };
+      }
+
+      let hasStudConnection = false;
+      const candidateRect = rectangle2DFromPiece(candidate);
+      for (const p of state.scenePieces) {
+        const pPart = partById.get(p.partId);
+        if (!pPart || !pPart.topStuds || p.y + pPart.h !== candidate.y) continue;
+        eachTopStud(p, (wx, wz) => {
+          if (!hasStudConnection && pointInsideRect({ x: wx, z: wz }, candidateRect)) {
+            hasStudConnection = true;
+          }
+        });
+        if (hasStudConnection) break;
+      }
+
+      if (!hasStudConnection) return { ok: false, reason: 'No stud support at target layer' };
+      return { ok: true, reason: 'Valid contact support' };
+    }
+
+    function spawnDeletePoof(position, colorHex) {
+      const count = 26;
+      const pos = new Float32Array(count * 3);
+      const vel = [];
+      for (let i = 0; i < count; i += 1) {
+        pos[i * 3 + 0] = position.x;
+        pos[i * 3 + 1] = position.y;
+        pos[i * 3 + 2] = position.z;
+        const dir = new THREE.Vector3(Math.random() - 0.5, Math.random() * 0.9 + 0.1, Math.random() - 0.5).normalize();
+        dir.multiplyScalar(0.08 + Math.random() * 0.16);
+        vel.push(dir);
+      }
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+      const mat = new THREE.PointsMaterial({
+        color: colorHex,
+        size: 0.16,
+        transparent: true,
+        opacity: 0.95,
+        depthWrite: false
+      });
+      const points = new THREE.Points(geo, mat);
+      scene.add(points);
+      state.particles.push({ points, vel, life: 0.55, maxLife: 0.55 });
+    }
+
+    function playPlacementFX() {
+      if (!state.audioCtx) {
+        const Ctx = window.AudioContext || window.webkitAudioContext;
+        if (Ctx) {
+          state.audioCtx = new Ctx();
+        }
+      }
+      if (state.audioCtx && state.audioCtx.state === 'suspended') {
+        state.audioCtx.resume().catch(() => {});
+      }
+
+      if (state.audioCtx) {
+        const t = state.audioCtx.currentTime;
+        const osc = state.audioCtx.createOscillator();
+        const gain = state.audioCtx.createGain();
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(460 + Math.random() * 50, t);
+        osc.frequency.exponentialRampToValueAtTime(720 + Math.random() * 90, t + 0.055);
+        gain.gain.setValueAtTime(0.0001, t);
+        gain.gain.exponentialRampToValueAtTime(0.045, t + 0.011);
+        gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.07);
+        osc.connect(gain).connect(state.audioCtx.destination);
+        osc.start(t);
+        osc.stop(t + 0.075);
+      }
+
+      if (navigator.vibrate) {
+        navigator.vibrate(12);
+      }
+    }
+
+    function updateHud() {
+      const selected = state.selectedIds.size;
+      const part = partById.get(state.activePartId);
+      hudLeftEl.innerHTML = `
+        <span><strong>${state.mode === 'place' ? 'Placing' : 'Selecting'}</strong></span>
+        <span class="tiny">Part: ${part ? part.name : '--'}</span>
+        <span class="tiny">Rotation: ${Math.round(state.activeRotDeg)}°</span>
+        <span class="tiny">Lift: ${state.ghostLiftLayers} plates</span>
+      `;
+      hudRightEl.innerHTML = `
+        <span class="tiny">Pieces: ${state.scenePieces.length}</span>
+        <span class="tiny">Selected: ${selected}</span>
+        <span class="tiny">Undo: ${state.historyIndex + 1}/${state.history.length}</span>
+      `;
+    }
+
+    function setMode(mode) {
+      state.mode = mode;
+      placeModeBtn.classList.toggle('active', mode === 'place');
+      selectModeBtn.classList.toggle('active', mode === 'select');
+      canvas.style.cursor = mode === 'place' ? 'crosshair' : 'default';
+      updateHud();
+    }
+
+    function buildBaseplate(size) {
+      if (baseplateGroup) worldGroup.remove(baseplateGroup);
+      if (gridHelper) worldGroup.remove(gridHelper);
+      if (placementPlane) worldGroup.remove(placementPlane);
+
+      baseplateGroup = new THREE.Group();
+
+      const baseMat = makePlasticMaterial(0x376a4d);
+      baseMat.roughness = 0.52;
+      baseMat.clearcoat = 0.4;
+      const baseMesh = new THREE.Mesh(
+        new RoundedBoxGeometry(size + 0.02, BASEPLATE_THICKNESS, size + 0.02, 3, 0.08),
+        baseMat
+      );
+      baseMesh.position.set(size / 2 - 0.5, -BASEPLATE_THICKNESS / 2, size / 2 - 0.5);
+      baseMesh.receiveShadow = true;
+      baseMesh.userData = { baseplate: true };
+      baseplateGroup.add(baseMesh);
+
+      const studGeo = new THREE.CylinderGeometry(STUD_DIAMETER / 2, STUD_DIAMETER / 2, STUD_HEIGHT, 16);
+      const studMat = makePlasticMaterial(0x3d7456);
+      studMat.clearcoatRoughness = 0.1;
+      const inst = new THREE.InstancedMesh(studGeo, studMat, size * size);
+      let idx = 0;
+      const m4 = new THREE.Matrix4();
+      for (let x = 0; x < size; x += 1) {
+        for (let z = 0; z < size; z += 1) {
+          m4.makeTranslation(x, STUD_HEIGHT / 2, z);
+          inst.setMatrixAt(idx, m4);
+          idx += 1;
+        }
+      }
+      inst.position.set(0.5, 0, 0.5);
+      inst.castShadow = false;
+      inst.receiveShadow = true;
+      baseplateGroup.add(inst);
+
+      worldGroup.add(baseplateGroup);
+
+      gridHelper = new THREE.GridHelper(size, size, 0x7bc6ff, 0x517ea0);
+      gridHelper.position.set(size / 2 - 0.5, 0.001, size / 2 - 0.5);
+      gridHelper.material.opacity = 0.34;
+      gridHelper.material.transparent = true;
+      gridHelper.userData = { helper: true };
+      worldGroup.add(gridHelper);
+
+      const planeGeo = new THREE.PlaneGeometry(size, size);
+      const planeMat = new THREE.MeshBasicMaterial({ visible: false, side: THREE.DoubleSide });
+      placementPlane = new THREE.Mesh(planeGeo, planeMat);
+      placementPlane.rotation.x = -Math.PI / 2;
+      placementPlane.position.set(size / 2 - 0.5, 0, size / 2 - 0.5);
+      placementPlane.userData = { placementPlane: true };
+      worldGroup.add(placementPlane);
+
+      controls.target.set(size / 2 - 0.5, 0, size / 2 - 0.5);
+      controls.update();
+    }
+
+    function collectPickTargets() {
+      const targets = [placementPlane];
+      for (const p of state.scenePieces) targets.push(p.mesh);
+      return targets;
+    }
+
+    function resolvePieceFromObject(obj) {
+      let o = obj;
+      while (o) {
+        if (o.userData && o.userData.pieceId) return state.scenePieces.find((p) => p.id === o.userData.pieceId) || null;
+        o = o.parent;
+      }
+      return null;
+    }
+
+    function setObjectPieceIdRecursive(root, id) {
+      root.traverse((node) => {
+        node.userData.pieceId = id;
+      });
+    }
+
+    function addDropWobble(mesh) {
+      mesh.scale.set(1, 0.18, 1);
+      state.animations.push({
+        type: 'drop',
+        mesh,
+        t: 0,
+        duration: 0.36
+      });
+    }
+
+    function updateAnimations(dt) {
+      if (state.animations.length) {
+        for (let i = state.animations.length - 1; i >= 0; i -= 1) {
+          const a = state.animations[i];
+          a.t += dt;
+          const p = clamp(a.t / a.duration, 0, 1);
+          if (a.type === 'drop' && a.mesh) {
+            const overshoot = Math.sin(p * Math.PI) * (1 - p) * 0.2;
+            a.mesh.scale.y = 1 - (1 - p) * 0.82 + overshoot;
+            a.mesh.scale.x = 1 + (1 - p) * 0.08;
+            a.mesh.scale.z = 1 + (1 - p) * 0.08;
+          }
+          if (p >= 1) {
+            if (a.mesh) a.mesh.scale.set(1, 1, 1);
+            state.animations.splice(i, 1);
+          }
+        }
+      }
+
+      if (state.particles.length) {
+        for (let i = state.particles.length - 1; i >= 0; i -= 1) {
+          const p = state.particles[i];
+          p.life -= dt;
+          const pos = p.points.geometry.attributes.position.array;
+          for (let j = 0; j < p.vel.length; j += 1) {
+            pos[j * 3 + 0] += p.vel[j].x;
+            pos[j * 3 + 1] += p.vel[j].y;
+            pos[j * 3 + 2] += p.vel[j].z;
+            p.vel[j].y -= 0.008;
+            p.vel[j].multiplyScalar(0.985);
+          }
+          p.points.geometry.attributes.position.needsUpdate = true;
+          p.points.material.opacity = clamp(p.life / p.maxLife, 0, 1);
+          if (p.life <= 0) {
+            scene.remove(p.points);
+            p.points.geometry.dispose();
+            p.points.material.dispose();
+            state.particles.splice(i, 1);
+          }
+        }
+      }
+    }
+
+    function createGhost() {
+      if (ghostGroup) {
+        gizmoGroup.remove(ghostGroup);
+      }
+      const part = partById.get(state.activePartId);
+      if (!part) return;
+      ghostGroup = createPartMesh(part, state.activeColor, true);
+      ghostGroup.visible = false;
+      ghostGroup.userData.ghost = true;
+      ghostGroup.traverse((n) => {
+        if (n.isMesh) {
+          n.castShadow = false;
+          n.receiveShadow = false;
+        }
+      });
+      gizmoGroup.add(ghostGroup);
+    }
+
+    function updateGhostVisual(valid) {
+      if (!ghostGroup) return;
+      ghostGroup.traverse((n) => {
+        if (n.isMesh && n.material && n.material.color) {
+          if (valid) {
+            n.material.color.setHex(state.activeColor);
+            n.material.opacity = 0.45;
+          } else {
+            n.material.color.setHex(0xff5e73);
+            n.material.opacity = 0.34;
+          }
+        }
+      });
+    }
+
+    function snapValue(v, step) {
+      return Math.round(v / step) * step;
+    }
+
+    function updatePlacementCandidateFromPointer(clientX, clientY) {
+      state.pointer.set(clientX, clientY);
+      const rect = canvas.getBoundingClientRect();
+      state.pointerNdc.x = ((clientX - rect.left) / rect.width) * 2 - 1;
+      state.pointerNdc.y = -((clientY - rect.top) / rect.height) * 2 + 1;
+
+      raycaster.setFromCamera(state.pointerNdc, camera);
+      const hits = raycaster.intersectObjects(collectPickTargets(), true);
+      if (!hits.length) {
+        state.placementCandidate = null;
+        if (ghostGroup) ghostGroup.visible = false;
+        setStatus('No surface under cursor');
+        return;
+      }
+
+      const hit = hits[0];
+      const part = partById.get(state.activePartId);
+      if (!part) return;
+      const oriented = getOrientedSize(part, state.activeRotDeg);
+
+      let baseY = 0;
+      let p = null;
+      if (!hit.object.userData.placementPlane) {
+        p = resolvePieceFromObject(hit.object);
+      }
+      if (p) {
+        const pPart = partById.get(p.partId);
+        baseY = p.y + pPart.h;
+      }
+
+      const snapStep = state.gridSnap ? 1 : 0.25;
+      const x = snapValue(hit.point.x + 0.5 - oriented.w / 2, snapStep);
+      const z = snapValue(hit.point.z + 0.5 - oriented.d / 2, snapStep);
+      const yBase = baseY + state.ghostLiftLayers;
+      const y = state.gridSnap ? Math.round(yBase) : snapValue(yBase, 0.5);
+
+      const candidate = {
+        id: 'candidate',
+        partId: part.id,
+        color: state.activeColor,
+        x,
+        y,
+        z,
+        rotDeg: state.activeRotDeg,
+        w: oriented.w,
+        d: oriented.d
+      };
+
+      const validation = validatePlacement(candidate, false);
+      state.placementCandidate = {
+        ...candidate,
+        valid: validation.ok,
+        reason: validation.reason
+      };
+
+      if (ghostGroup) {
+        ghostGroup.visible = true;
+        const c = partCenterFromMin(candidate.x, candidate.y, candidate.z, oriented.w, oriented.d, part.h);
+        ghostGroup.position.copy(c);
+        ghostGroup.rotation.y = THREE.MathUtils.degToRad(state.activeRotDeg);
+        updateGhostVisual(validation.ok);
+      }
+
+      setStatus(validation.ok ? `Ready: ${validation.reason}` : `Blocked: ${validation.reason}`);
+    }
+
+    function makePieceRecord(input) {
+      const part = partById.get(input.partId);
+      if (!part) return null;
+      const oriented = getOrientedSize(part, input.rotDeg || 0);
+      return {
+        id: input.id || `p_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 7)}`,
+        partId: input.partId,
+        color: input.color,
+        x: input.x,
+        y: input.y,
+        z: input.z,
+        rotDeg: input.rotDeg || 0,
+        w: oriented.w,
+        d: oriented.d,
+        mesh: null
+      };
+    }
+
+    function attachPieceMesh(piece) {
+      const part = partById.get(piece.partId);
+      if (!part) return;
+      const mesh = createPartMesh(part, piece.color, false);
+      const center = partCenterFromMin(piece.x, piece.y, piece.z, piece.w, piece.d, part.h);
+      mesh.position.copy(center);
+      mesh.rotation.y = THREE.MathUtils.degToRad(piece.rotDeg || 0);
+      setObjectPieceIdRecursive(mesh, piece.id);
+      mesh.castShadow = true;
+      mesh.receiveShadow = true;
+      piecesGroup.add(mesh);
+      piece.mesh = mesh;
+      addDropWobble(mesh);
+    }
+
+    function applySelectionHighlight() {
+      for (const p of state.scenePieces) {
+        const selected = state.selectedIds.has(p.id);
+        if (!p.mesh) continue;
+        p.mesh.traverse((node) => {
+          if (node.isMesh && node.material && node.material.emissive) {
+            node.material.emissive.setHex(selected ? 0x2be2b6 : 0x000000);
+            node.material.emissiveIntensity = selected ? 0.35 : 0;
+          }
+        });
+      }
+      updateHud();
+    }
+
+    function placeFromCandidate(candidate, pushHistory = true) {
+      if (!candidate || !candidate.valid) return false;
+      const piece = makePieceRecord(candidate);
+      if (!piece) return false;
+      attachPieceMesh(piece);
+      state.scenePieces.push(piece);
+      state.lastPlacement = { ...candidate };
+      playPlacementFX();
+      if (pushHistory) pushHistoryState('Place');
+      updateHud();
+      return true;
+    }
+
+    function removePiecesByIds(ids, pushHistory = true) {
+      const idSet = new Set(ids);
+      if (!idSet.size) return;
+      for (let i = state.scenePieces.length - 1; i >= 0; i -= 1) {
+        const p = state.scenePieces[i];
+        if (!idSet.has(p.id)) continue;
+        if (p.mesh) {
+          spawnDeletePoof(p.mesh.position.clone(), p.color);
+          piecesGroup.remove(p.mesh);
+        }
+        state.scenePieces.splice(i, 1);
+      }
+      state.selectedIds.clear();
+      if (pushHistory) pushHistoryState('Delete');
+      applySelectionHighlight();
+      updateHud();
+    }
+
+    function recolorSelected(colorHex, pushHistory = true) {
+      if (!state.selectedIds.size) return;
+      for (const p of state.scenePieces) {
+        if (!state.selectedIds.has(p.id)) continue;
+        p.color = colorHex;
+        if (p.mesh) {
+          piecesGroup.remove(p.mesh);
+        }
+        attachPieceMesh(p);
+      }
+      if (pushHistory) pushHistoryState('Recolor');
+      applySelectionHighlight();
+      showToast('Recolored');
+    }
+
+    function duplicateSelection(pushHistory = true) {
+      if (!state.selectedIds.size) return;
+      const selected = state.scenePieces.filter((p) => state.selectedIds.has(p.id));
+      if (!selected.length) return;
+      const minX = Math.min(...selected.map((p) => p.x));
+      const minY = Math.min(...selected.map((p) => p.y));
+      const minZ = Math.min(...selected.map((p) => p.z));
+      state.clipboard = selected.map((p) => ({
+        partId: p.partId,
+        color: p.color,
+        x: p.x - minX,
+        y: p.y - minY,
+        z: p.z - minZ,
+        rotDeg: p.rotDeg
+      }));
+      if (pushHistory) showToast(`Copied ${selected.length}`);
+    }
+
+    function pasteClipboard(offsetX = 2, offsetY = 0, offsetZ = 2) {
+      if (!state.clipboard.length) return;
+      state.selectedIds.clear();
+      let placedCount = 0;
+      for (const c of state.clipboard) {
+        const candidate = {
+          partId: c.partId,
+          color: c.color,
+          x: c.x + offsetX,
+          y: c.y + offsetY,
+          z: c.z + offsetZ,
+          rotDeg: c.rotDeg
+        };
+        const val = validatePlacement(candidate, false);
+        if (!val.ok) continue;
+        const piece = makePieceRecord(candidate);
+        attachPieceMesh(piece);
+        state.scenePieces.push(piece);
+        state.selectedIds.add(piece.id);
+        placedCount += 1;
+      }
+      if (placedCount > 0) {
+        pushHistoryState('Paste');
+        applySelectionHighlight();
+        showToast(`Pasted ${placedCount}`);
+      } else {
+        showToast('Paste blocked');
+      }
+    }
+
+    function selectSinglePiece(piece, additive = false) {
+      if (!additive) state.selectedIds.clear();
+      if (piece) {
+        if (additive && state.selectedIds.has(piece.id)) {
+          state.selectedIds.delete(piece.id);
+        } else {
+          state.selectedIds.add(piece.id);
+        }
+      }
+      applySelectionHighlight();
+    }
+
+    function pickPieceAt(clientX, clientY) {
+      const rect = canvas.getBoundingClientRect();
+      const ndc = new THREE.Vector2(
+        ((clientX - rect.left) / rect.width) * 2 - 1,
+        -((clientY - rect.top) / rect.height) * 2 + 1
+      );
+      raycaster.setFromCamera(ndc, camera);
+      const objs = state.scenePieces.map((p) => p.mesh);
+      const hits = raycaster.intersectObjects(objs, true);
+      if (!hits.length) return null;
+      return resolvePieceFromObject(hits[0].object);
+    }
+
+    function updateSelectionBoxRect(x1, y1, x2, y2) {
+      const left = Math.min(x1, x2);
+      const top = Math.min(y1, y2);
+      const w = Math.abs(x2 - x1);
+      const h = Math.abs(y2 - y1);
+      selectionBoxEl.style.display = 'block';
+      selectionBoxEl.style.left = `${left}px`;
+      selectionBoxEl.style.top = `${top}px`;
+      selectionBoxEl.style.width = `${w}px`;
+      selectionBoxEl.style.height = `${h}px`;
+    }
+
+    function selectByScreenRect(rect, additive = false) {
+      if (!additive) state.selectedIds.clear();
+      const vpRect = canvas.getBoundingClientRect();
+      for (const p of state.scenePieces) {
+        if (!p.mesh) continue;
+        tmpVec3.copy(p.mesh.position);
+        tmpVec3.project(camera);
+        const sx = (tmpVec3.x * 0.5 + 0.5) * vpRect.width;
+        const sy = (-tmpVec3.y * 0.5 + 0.5) * vpRect.height;
+        if (sx >= rect.left && sx <= rect.right && sy >= rect.top && sy <= rect.bottom) {
+          state.selectedIds.add(p.id);
+        }
+      }
+      applySelectionHighlight();
+      selectionBoxEl.style.display = 'none';
+    }
+
+    function serializeScene() {
+      return {
+        version: 1,
+        createdAt: Date.now(),
+        baseplateSize: state.baseplateSize,
+        pieces: state.scenePieces.map((p) => ({
+          id: p.id,
+          partId: p.partId,
+          color: p.color,
+          x: p.x,
+          y: p.y,
+          z: p.z,
+          rotDeg: p.rotDeg
+        }))
+      };
+    }
+
+    function clearScene(pushHistory = true) {
+      for (const p of state.scenePieces) {
+        if (p.mesh) piecesGroup.remove(p.mesh);
+      }
+      state.scenePieces = [];
+      state.selectedIds.clear();
+      if (pushHistory) pushHistoryState('Clear');
+      applySelectionHighlight();
+      updateHud();
+    }
+
+    function loadSceneData(data, pushHistory = true, preserveCamera = true) {
+      if (!data || !Array.isArray(data.pieces)) return;
+      state.suppressHistory = true;
+      clearScene(false);
+      if (typeof data.baseplateSize === 'number' && [16,24,32,48].includes(data.baseplateSize)) {
+        state.baseplateSize = data.baseplateSize;
+        baseplateSelectEl.value = String(data.baseplateSize);
+        buildBaseplate(state.baseplateSize);
+      }
+
+      const orderedPieces = [...data.pieces].sort((a, b) => (a.y - b.y) || (a.x - b.x) || (a.z - b.z));
+      for (const piece of orderedPieces) {
+        const part = partById.get(piece.partId);
+        if (!part) continue;
+        const rec = makePieceRecord({
+          id: piece.id,
+          partId: piece.partId,
+          color: piece.color,
+          x: piece.x,
+          y: piece.y,
+          z: piece.z,
+          rotDeg: piece.rotDeg || 0
+        });
+        if (!rec) continue;
+        if (rec.x + rec.w < 0 || rec.z + rec.d < 0) continue;
+        attachPieceMesh(rec);
+        state.scenePieces.push(rec);
+      }
+      state.suppressHistory = false;
+      if (pushHistory) pushHistoryState('Load');
+      applySelectionHighlight();
+      updateHud();
+      if (!preserveCamera) {
+        controls.target.set(state.baseplateSize / 2 - 0.5, 0, state.baseplateSize / 2 - 0.5);
+      }
+    }
+
+    function pushHistoryState(_label) {
+      if (state.suppressHistory) return;
+      const snapshot = serializeScene();
+      if (state.historyIndex < state.history.length - 1) {
+        state.history.splice(state.historyIndex + 1);
+      }
+      state.history.push(snapshot);
+      state.historyIndex = state.history.length - 1;
+      updateHud();
+    }
+
+    function undo() {
+      if (state.historyIndex <= 0) return;
+      state.historyIndex -= 1;
+      const snap = state.history[state.historyIndex];
+      state.suppressHistory = true;
+      loadSceneData(snap, false);
+      state.suppressHistory = false;
+      showToast('Undo');
+      updateHud();
+    }
+
+    function redo() {
+      if (state.historyIndex >= state.history.length - 1) return;
+      state.historyIndex += 1;
+      const snap = state.history[state.historyIndex];
+      state.suppressHistory = true;
+      loadSceneData(snap, false);
+      state.suppressHistory = false;
+      showToast('Redo');
+      updateHud();
+    }
+
+    function saveProjectsToStorage(projects) {
+      localStorage.setItem(PROJECT_STORAGE_KEY, JSON.stringify(projects));
+    }
+
+    function readProjectsFromStorage() {
+      try {
+        const raw = localStorage.getItem(PROJECT_STORAGE_KEY);
+        if (!raw) return [];
+        const arr = JSON.parse(raw);
+        return Array.isArray(arr) ? arr : [];
+      } catch {
+        return [];
+      }
+    }
+
+    function renderSavesList() {
+      const projects = readProjectsFromStorage();
+      savesListEl.innerHTML = '';
+      for (const p of projects.slice().reverse()) {
+        const card = document.createElement('div');
+        card.className = 'save-card';
+        card.title = `${p.name} (${new Date(p.ts).toLocaleString()})`;
+
+        const img = document.createElement('img');
+        img.className = 'save-thumb';
+        img.src = p.thumbnail;
+
+        const meta = document.createElement('div');
+        meta.className = 'save-meta';
+        meta.textContent = `${p.name}\n${new Date(p.ts).toLocaleDateString()}`;
+
+        card.append(img, meta);
+
+        card.addEventListener('click', () => {
+          loadSceneData(p.scene, true);
+          showToast(`Loaded ${p.name}`);
+        });
+
+        card.addEventListener('contextmenu', (e) => {
+          e.preventDefault();
+          const yes = confirm(`Delete save '${p.name}'?`);
+          if (!yes) return;
+          const after = readProjectsFromStorage().filter((x) => x.id !== p.id);
+          saveProjectsToStorage(after);
+          renderSavesList();
+        });
+
+        savesListEl.appendChild(card);
+      }
+    }
+
+    function saveCurrentProject() {
+      const projects = readProjectsFromStorage();
+      const name = saveNameEl.value.trim() || `Build ${nowStamp()}`;
+      const sceneData = serializeScene();
+      const thumbnail = renderer.domElement.toDataURL('image/jpeg', 0.74);
+      projects.push({ id: `${Date.now()}_${Math.random().toString(36).slice(2,6)}`, name, ts: Date.now(), thumbnail, scene: sceneData });
+      saveProjectsToStorage(projects);
+      renderSavesList();
+      showToast('Project saved');
+    }
+
+    function exportJson() {
+      const data = JSON.stringify(serializeScene(), null, 2);
+      const blob = new Blob([data], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `lego-project-${Date.now()}.json`;
+      a.click();
+      URL.revokeObjectURL(url);
+      showToast('JSON exported');
+    }
+
+    function importJsonFile(file) {
+      const reader = new FileReader();
+      reader.onload = () => {
+        try {
+          const data = JSON.parse(String(reader.result));
+          loadSceneData(data, true);
+          showToast('JSON imported');
+        } catch {
+          showToast('Invalid JSON');
+        }
+      };
+      reader.readAsText(file);
+    }
+
+    function setActivePart(partId) {
+      state.activePartId = partId;
+      for (const card of partGridEl.querySelectorAll('.part-card')) {
+        card.classList.toggle('active', card.dataset.partId === partId);
+      }
+      createGhost();
+      updateHud();
+    }
+
+    function setActiveColor(hex, applyToSelected = true) {
+      state.activeColor = hex;
+      for (const dot of colorGridEl.querySelectorAll('.color-dot')) {
+        dot.classList.toggle('active', Number(dot.dataset.hex) === hex);
+      }
+      const c = colors.find((x) => x.hex === hex);
+      activeColorNameEl.textContent = `Active: ${c ? c.name : '#' + hex.toString(16)}`;
+      if (state.selectedIds.size && applyToSelected) {
+        recolorSelected(hex, true);
+      }
+      createGhost();
+      updateHud();
+    }
+
+    function refreshPartGrid() {
+      const cat = categorySelectEl.value;
+      const q = searchInputEl.value.trim().toLowerCase();
+      partGridEl.innerHTML = '';
+
+      const filtered = partLibrary.filter((p) => {
+        if (cat !== 'All' && p.category !== cat) return false;
+        if (!q) return true;
+        return p.name.toLowerCase().includes(q) || p.id.includes(q);
+      });
+
+      for (const part of filtered) {
+        const el = document.createElement('div');
+        el.className = 'part-card';
+        if (part.id === state.activePartId) el.classList.add('active');
+        el.draggable = true;
+        el.dataset.partId = part.id;
+        el.innerHTML = `<div class="part-title">${part.name}</div><div class="part-meta">${part.category} • ${part.w}x${part.d}</div>`;
+        el.addEventListener('click', () => {
+          setActivePart(part.id);
+          setMode('place');
+        });
+        el.addEventListener('dragstart', () => {
+          state.dragPartId = part.id;
+          setActivePart(part.id);
+          setMode('place');
+          showToast(`Dragging ${part.name}`);
+        });
+        el.addEventListener('dragend', () => {
+          state.dragPartId = null;
+        });
+        partGridEl.appendChild(el);
+      }
+    }
+
+    function refreshCategories() {
+      const cats = ['All', ...new Set(partLibrary.map((p) => p.category))];
+      categorySelectEl.innerHTML = '';
+      for (const c of cats) {
+        const opt = document.createElement('option');
+        opt.value = c;
+        opt.textContent = c;
+        categorySelectEl.appendChild(opt);
+      }
+    }
+
+    function refreshColors() {
+      colorGridEl.innerHTML = '';
+      for (const c of colors) {
+        const dot = document.createElement('button');
+        dot.className = 'color-dot';
+        dot.title = c.name;
+        dot.dataset.hex = String(c.hex);
+        dot.style.background = `#${c.hex.toString(16).padStart(6, '0')}`;
+        dot.addEventListener('click', () => setActiveColor(c.hex, true));
+        colorGridEl.appendChild(dot);
+      }
+      setActiveColor(state.activeColor, false);
+    }
+
+    function placeTemplate(entries) {
+      clearScene(false);
+      for (const e of entries) {
+        const part = partById.get(e.partId);
+        if (!part) continue;
+        const rec = makePieceRecord(e);
+        if (!rec) continue;
+        const val = validatePlacement(rec, false);
+        if (!val.ok && rec.y !== 0) continue;
+        attachPieceMesh(rec);
+        state.scenePieces.push(rec);
+      }
+      pushHistoryState('Template');
+      applySelectionHighlight();
+      showToast('Template loaded');
+      updateHud();
+    }
+
+    function loadTemplate(name) {
+      const C = {
+        red: 0xc91a09,
+        yellow: 0xf2cd37,
+        blue: 0x0055bf,
+        gray: 0x9ca3a8,
+        dark: 0x1b1d1f,
+        white: 0xf4f4f4,
+        green: 0x4b9f4a,
+        tan: 0xe4cd9e
+      };
+
+      if (name === 'car') {
+        placeTemplate([
+          { partId: 'plate_2x8', color: C.dark, x: 8, y: 0, z: 10, rotDeg: 0 },
+          { partId: 'brick_2x4', color: C.red, x: 8, y: 1, z: 10, rotDeg: 0 },
+          { partId: 'slope_2x2', color: C.red, x: 8, y: 4, z: 12, rotDeg: 180 },
+          { partId: 'tile_2x4', color: C.white, x: 8, y: 4, z: 10, rotDeg: 0 },
+          { partId: 'brick_1x2', color: C.yellow, x: 8, y: 1, z: 9, rotDeg: 0 },
+          { partId: 'brick_1x2', color: C.yellow, x: 9, y: 1, z: 9, rotDeg: 0 },
+          { partId: 'plate_1x2', color: C.dark, x: 8, y: 0, z: 9, rotDeg: 0 },
+          { partId: 'plate_1x2', color: C.dark, x: 9, y: 0, z: 9, rotDeg: 0 }
+        ]);
+      } else if (name === 'castle') {
+        const arr = [];
+        for (let x = 6; x < 18; x += 1) {
+          for (let z = 6; z < 18; z += 1) {
+            if (x === 6 || x === 17 || z === 6 || z === 17) {
+              arr.push({ partId: 'brick_1x1', color: C.gray, x, y: 0, z, rotDeg: 0 });
+              arr.push({ partId: 'brick_1x1', color: C.gray, x, y: 3, z, rotDeg: 0 });
+            }
+          }
+        }
+        arr.push({ partId: 'plate_8x8', color: C.tan, x: 8, y: 0, z: 8, rotDeg: 0 });
+        arr.push({ partId: 'tile_8x8', color: C.tan, x: 8, y: 1, z: 8, rotDeg: 0 });
+        arr.push({ partId: 'brick_2x4', color: C.dark, x: 11, y: 0, z: 6, rotDeg: 0 });
+        placeTemplate(arr);
+      } else if (name === 'spaceship') {
+        placeTemplate([
+          { partId: 'plate_2x12', color: C.gray, x: 10, y: 0, z: 8, rotDeg: 90 },
+          { partId: 'slope_2x4', color: C.white, x: 10, y: 1, z: 10, rotDeg: 0 },
+          { partId: 'slope_2x4', color: C.white, x: 10, y: 1, z: 6, rotDeg: 180 },
+          { partId: 'plate_1x6', color: C.blue, x: 9, y: 1, z: 9, rotDeg: 90 },
+          { partId: 'plate_1x6', color: C.blue, x: 12, y: 1, z: 9, rotDeg: 90 },
+          { partId: 'tile_2x4', color: C.dark, x: 10, y: 2, z: 8, rotDeg: 90 },
+          { partId: 'brick_1x2', color: C.red, x: 10, y: 1, z: 13, rotDeg: 90 }
+        ]);
+      } else if (name === 'robot') {
+        placeTemplate([
+          { partId: 'brick_2x2', color: C.blue, x: 12, y: 0, z: 12, rotDeg: 0 },
+          { partId: 'brick_2x2', color: C.blue, x: 12, y: 3, z: 12, rotDeg: 0 },
+          { partId: 'plate_1x4', color: C.gray, x: 11, y: 3, z: 12, rotDeg: 90 },
+          { partId: 'plate_1x4', color: C.gray, x: 14, y: 3, z: 12, rotDeg: 90 },
+          { partId: 'minifig_head', color: C.yellow, x: 12, y: 6, z: 12, rotDeg: 0 },
+          { partId: 'minifig_helmet', color: C.dark, x: 12, y: 8, z: 12, rotDeg: 0 },
+          { partId: 'plate_1x2', color: C.dark, x: 12, y: 0, z: 11, rotDeg: 0 },
+          { partId: 'plate_1x2', color: C.dark, x: 13, y: 0, z: 11, rotDeg: 0 }
+        ]);
+      } else if (name === 'bridge') {
+        const arr = [];
+        for (let z = 4; z < 22; z += 1) {
+          arr.push({ partId: 'plate_2x2', color: 0x5f3109, x: 7, y: 0, z, rotDeg: 0 });
+          arr.push({ partId: 'plate_2x2', color: 0x5f3109, x: 16, y: 0, z, rotDeg: 0 });
+        }
+        for (let z = 6; z < 20; z += 1) {
+          arr.push({ partId: 'tile_8x1', color: C.tan, x: 9, y: 1, z, rotDeg: 0 });
+        }
+        placeTemplate(arr);
+      } else if (name === 'treehouse') {
+        placeTemplate([
+          { partId: 'brick_2x2', color: 0x5f3109, x: 11, y: 0, z: 11, rotDeg: 0 },
+          { partId: 'brick_2x2', color: 0x5f3109, x: 11, y: 3, z: 11, rotDeg: 0 },
+          { partId: 'brick_2x2', color: 0x5f3109, x: 11, y: 6, z: 11, rotDeg: 0 },
+          { partId: 'plate_6x6', color: 0x4b9f4a, x: 9, y: 9, z: 9, rotDeg: 0 },
+          { partId: 'plate_4x4', color: 0x4b9f4a, x: 10, y: 10, z: 10, rotDeg: 0 },
+          { partId: 'tile_2x4', color: 0xe4cd9e, x: 11, y: 10, z: 11, rotDeg: 0 },
+          { partId: 'brick_1x2', color: 0xc91a09, x: 11, y: 11, z: 11, rotDeg: 0 }
+        ]);
+      }
+    }
+
+    function setPanelCollapsed(collapsed) {
+      appEl.classList.toggle('panel-collapsed', collapsed);
+      togglePanelBtn.textContent = collapsed ? '❯' : '❮';
+      setTimeout(() => {
+        onResize();
+      }, 230);
+    }
+
+    function onPointerDown(e) {
+      if (e.button !== 0) return;
+      state.isPointerDown = true;
+      state.pointerDownAt = { x: e.clientX, y: e.clientY };
+      state.pointerMoved = false;
+
+      if (e.shiftKey) {
+        const rect = canvas.getBoundingClientRect();
+        state.selectionBox = {
+          startX: e.clientX - rect.left,
+          startY: e.clientY - rect.top,
+          endX: e.clientX - rect.left,
+          endY: e.clientY - rect.top
+        };
+        updateSelectionBoxRect(state.selectionBox.startX, state.selectionBox.startY, state.selectionBox.endX, state.selectionBox.endY);
+      }
+    }
+
+    function onPointerMove(e) {
+      updatePlacementCandidateFromPointer(e.clientX, e.clientY);
+      if (!state.isPointerDown) return;
+      const dx = e.clientX - state.pointerDownAt.x;
+      const dy = e.clientY - state.pointerDownAt.y;
+      if (dx * dx + dy * dy > 9) state.pointerMoved = true;
+
+      if (state.selectionBox) {
+        const rect = canvas.getBoundingClientRect();
+        state.selectionBox.endX = e.clientX - rect.left;
+        state.selectionBox.endY = e.clientY - rect.top;
+        updateSelectionBoxRect(
+          state.selectionBox.startX,
+          state.selectionBox.startY,
+          state.selectionBox.endX,
+          state.selectionBox.endY
+        );
+      }
+    }
+
+    function onPointerUp(e) {
+      if (e.button !== 0) return;
+      if (state.selectionBox) {
+        const r = state.selectionBox;
+        const left = Math.min(r.startX, r.endX);
+        const right = Math.max(r.startX, r.endX);
+        const top = Math.min(r.startY, r.endY);
+        const bottom = Math.max(r.startY, r.endY);
+        selectByScreenRect({ left, right, top, bottom }, e.ctrlKey || e.metaKey);
+        state.selectionBox = null;
+        selectionBoxEl.style.display = 'none';
+      } else if (!state.pointerMoved) {
+        if (state.mode === 'place') {
+          if (state.placementCandidate?.valid) {
+            placeFromCandidate(state.placementCandidate, true);
+          } else {
+            const piece = pickPieceAt(e.clientX, e.clientY);
+            if (piece) {
+              selectSinglePiece(piece, e.ctrlKey || e.metaKey);
+            }
+          }
+        } else {
+          const piece = pickPieceAt(e.clientX, e.clientY);
+          selectSinglePiece(piece, e.ctrlKey || e.metaKey);
+        }
+      }
+
+      state.isPointerDown = false;
+      state.pointerMoved = false;
+    }
+
+    function onCanvasDragOver(e) {
+      e.preventDefault();
+      if (state.dragPartId) {
+        if (state.activePartId !== state.dragPartId) setActivePart(state.dragPartId);
+        setMode('place');
+      }
+      updatePlacementCandidateFromPointer(e.clientX, e.clientY);
+    }
+
+    function onCanvasDrop(e) {
+      e.preventDefault();
+      if (state.placementCandidate?.valid) {
+        placeFromCandidate(state.placementCandidate, true);
+      }
+      state.dragPartId = null;
+    }
+
+    function onKeyDown(e) {
+      if (e.repeat) return;
+
+      if (e.key.toLowerCase() === 'q') {
+        const step = state.angleSnap ? 90 : 15;
+        state.activeRotDeg = (state.activeRotDeg - step + 3600) % 360;
+        createGhost();
+        if (state.pointer.x) updatePlacementCandidateFromPointer(state.pointer.x, state.pointer.y);
+        updateHud();
+      }
+
+      if (e.key.toLowerCase() === 'e') {
+        const step = state.angleSnap ? 90 : 15;
+        state.activeRotDeg = (state.activeRotDeg + step) % 360;
+        createGhost();
+        if (state.pointer.x) updatePlacementCandidateFromPointer(state.pointer.x, state.pointer.y);
+        updateHud();
+      }
+
+      if (e.key.toLowerCase() === 'r') {
+        state.ghostLiftLayers += 1;
+        if (state.pointer.x) updatePlacementCandidateFromPointer(state.pointer.x, state.pointer.y);
+        updateHud();
+      }
+      if (e.key.toLowerCase() === 'f') {
+        state.ghostLiftLayers -= 1;
+        if (state.pointer.x) updatePlacementCandidateFromPointer(state.pointer.x, state.pointer.y);
+        updateHud();
+      }
+
+      if (e.key === 'Delete' || e.key === 'Backspace') {
+        if (state.selectedIds.size) {
+          removePiecesByIds([...state.selectedIds], true);
+          showToast('Deleted');
+        }
+      }
+
+      const ctrl = e.ctrlKey || e.metaKey;
+      if (ctrl && e.key.toLowerCase() === 'c') {
+        e.preventDefault();
+        duplicateSelection(true);
+      }
+      if (ctrl && e.key.toLowerCase() === 'v') {
+        e.preventDefault();
+        pasteClipboard(2 + Math.floor(Math.random() * 2), 0, 2 + Math.floor(Math.random() * 2));
+      }
+      if (ctrl && e.key.toLowerCase() === 'z' && !e.shiftKey) {
+        e.preventDefault();
+        undo();
+      }
+      if (ctrl && (e.key.toLowerCase() === 'y' || (e.key.toLowerCase() === 'z' && e.shiftKey))) {
+        e.preventDefault();
+        redo();
+      }
+
+      if (e.key === 'Escape') {
+        state.selectedIds.clear();
+        applySelectionHighlight();
+      }
+    }
+
+    function onResize() {
+      const w = viewportEl.clientWidth;
+      const h = viewportEl.clientHeight;
+      camera.aspect = w / h;
+      camera.updateProjectionMatrix();
+      renderer.setSize(w, h, false);
+    }
+
+    function setupUiEvents() {
+      togglePanelBtn.addEventListener('click', () => {
+        setPanelCollapsed(!appEl.classList.contains('panel-collapsed'));
+      });
+
+      placeModeBtn.addEventListener('click', () => setMode('place'));
+      selectModeBtn.addEventListener('click', () => setMode('select'));
+
+      clearBtn.addEventListener('click', () => {
+        if (confirm('Clear entire scene?')) {
+          clearScene(true);
+          showToast('Scene cleared');
+        }
+      });
+
+      gridSnapToggleEl.addEventListener('change', () => {
+        state.gridSnap = gridSnapToggleEl.checked;
+        showToast(state.gridSnap ? 'Grid snap on' : 'Grid snap off');
+        if (state.pointer.x) updatePlacementCandidateFromPointer(state.pointer.x, state.pointer.y);
+      });
+
+      angleSnapToggleEl.addEventListener('change', () => {
+        state.angleSnap = angleSnapToggleEl.checked;
+        showToast(state.angleSnap ? 'Angle snap on' : 'Angle snap off');
+      });
+
+      categorySelectEl.addEventListener('change', refreshPartGrid);
+      searchInputEl.addEventListener('input', refreshPartGrid);
+
+      baseplateSelectEl.addEventListener('change', () => {
+        state.baseplateSize = Number(baseplateSelectEl.value);
+        buildBaseplate(state.baseplateSize);
+        pushHistoryState('Baseplate');
+        showToast(`Baseplate ${state.baseplateSize}x${state.baseplateSize}`);
+      });
+
+      undoBtn.addEventListener('click', undo);
+      redoBtn.addEventListener('click', redo);
+      copyBtn.addEventListener('click', () => duplicateSelection(true));
+      pasteBtn.addEventListener('click', () => pasteClipboard(2, 0, 2));
+      deleteBtn.addEventListener('click', () => removePiecesByIds([...state.selectedIds], true));
+      recolorBtn.addEventListener('click', () => recolorSelected(state.activeColor, true));
+
+      saveBtn.addEventListener('click', saveCurrentProject);
+      exportBtn.addEventListener('click', exportJson);
+      importBtn.addEventListener('click', () => importFileEl.click());
+      importFileEl.addEventListener('change', () => {
+        if (importFileEl.files && importFileEl.files[0]) {
+          importJsonFile(importFileEl.files[0]);
+        }
+        importFileEl.value = '';
+      });
+
+      templatesButtons.forEach((btn) => {
+        btn.addEventListener('click', () => loadTemplate(btn.dataset.template));
+      });
+
+      canvas.addEventListener('pointerdown', onPointerDown);
+      window.addEventListener('pointermove', onPointerMove);
+      window.addEventListener('pointerup', onPointerUp);
+
+      canvas.addEventListener('dragover', onCanvasDragOver);
+      canvas.addEventListener('drop', onCanvasDrop);
+
+      canvas.addEventListener('contextmenu', (e) => e.preventDefault());
+      window.addEventListener('keydown', onKeyDown);
+      window.addEventListener('resize', onResize);
+
+      canvas.addEventListener('pointerdown', () => {
+        if (state.audioCtx && state.audioCtx.state === 'suspended') state.audioCtx.resume().catch(() => {});
+      }, { once: true });
+    }
+
+    function animate() {
+      requestAnimationFrame(animate);
+      const dt = Math.min(0.033, renderer.info.render.frame > 0 ? 1 / 60 : 0.016);
+      controls.update();
+      updateAnimations(dt);
+      renderer.render(scene, camera);
+    }
+
+    function bootstrap() {
+      refreshCategories();
+      refreshPartGrid();
+      refreshColors();
+      setupUiEvents();
+
+      setMode('place');
+      buildBaseplate(state.baseplateSize);
+      createGhost();
+
+      pushHistoryState('Initial');
+      renderSavesList();
+      updateHud();
+
+      setStatus('Click to place. Right mouse drag to orbit. Shift-drag for multi-select.');
+      onResize();
+      animate();
+    }
+
+    bootstrap();
+  </script>
+</body>
+</html>
